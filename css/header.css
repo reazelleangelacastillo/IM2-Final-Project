@@ -236,10 +236,77 @@
     opacity: 0.95;
 }
 
+.profile-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 118px;
+    height: 50px;
+    box-sizing: border-box;
+    text-decoration: none;
+    color: #fff;
+    font-weight: 700;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.profile-btn span {
+    position: relative;
+    z-index: 1;
+    margin-left: 44px;
+    transition: transform 0.28s ease;
+}
+
+.profile-btn img {
+    position: absolute;
+    top: 50%;
+    left: 8px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #fff;
+    object-fit: cover;
+    transform: translateY(-50%);
+    transition: left 0.28s ease, transform 0.28s ease, filter 0.28s ease, background-color 0.28s ease;
+}
+
+.profile-btn:hover,
+.profile-btn[aria-current="page"] {
+    background: rgba(255, 255, 255, 0.22);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+}
+
+.profile-btn:active img,
+.profile-btn[aria-current="page"] img {
+    left: calc(100% - 42px);
+    transform: translateY(-50%);
+    background-color: #9cc4ff;
+    filter: sepia(1) saturate(2.8) hue-rotate(175deg) brightness(1.15);
+}
+
+.profile-btn:active span,
+.profile-btn[aria-current="page"] span {
+    transform: translateX(-40px);
+}
+
+.profile-btn:focus-visible {
+    outline: 2px solid #9cc4ff;
+    outline-offset: 3px;
+}
+
 .back-btn {
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    justify-content: center;
+    width: 118px;
+    height: 50px;
+    box-sizing: border-box;
     text-decoration: none;
     color: #fff;
     font-weight: 700;

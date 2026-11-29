@@ -47,9 +47,10 @@ if (($_SESSION['user_type'] ?? '') === 'Librarian') {
     </div>
 
     <div class="header-actions">
-        <span class="staff-identity">
-            <?php echo htmlspecialchars($_SESSION['user_name']); ?> (<?php echo htmlspecialchars($_SESSION['user_type']); ?>)
-        </span>
+        <a href="profile.php" class="profile-btn" title="View profile"<?php echo $currentPage === 'profile.php' ? ' aria-current="page"' : ''; ?>>
+            <span>Profile</span>
+            <img src="../assets/profile.jpg" alt="">
+        </a>
         <a href="logout.php" class="back-btn">
             <i class="bi bi-box-arrow-right"></i>
             Logout
