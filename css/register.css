@@ -40,6 +40,10 @@ body {
     font-size: 15px;
 }
 
+#registerForm .password-field .form-input-custom {
+    padding-right: 44px;
+}
+
 .success-msg {
     color: #166534 !important;
     background-color: #f0fdf4;

@@ -96,14 +96,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <div class="input-group-container password-margin">
                         <label class="form-label-custom">Password</label>
 
-                        <input
-                            type="password"
-                            id="password"
-                            name="password"
-                            required
-                            placeholder="Enter your password"
-                            class="form-input-custom"
-                        >
+                        <div class="password-field">
+                            <input
+                                type="password"
+                                id="password"
+                                name="password"
+                                required
+                                placeholder="Enter your password"
+                                class="form-input-custom"
+                            >
+                            <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false">
+                                <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <button type="submit" class="continue-btn primary-btn">
@@ -127,6 +132,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
 
     </div>
+
+    <script>
+        document.querySelector('.password-toggle').addEventListener('click', function () {
+            const input = document.getElementById('password');
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            this.setAttribute('aria-pressed', show);
+            this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+            this.firstElementChild.className = show ? 'bi bi-eye' : 'bi bi-eye-slash';
+        });
+    </script>
 
 </body>
 </html>

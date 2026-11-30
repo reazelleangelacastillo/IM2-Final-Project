@@ -34,6 +34,7 @@ $sql = "SELECT
             LEFT JOIN status s ON s.status_id = pc.status_id
             GROUP BY pc.pub_id
         ) AS book_status_summary ON book_status_summary.pub_id = publication.pub_id
+        WHERE publication.archived_at IS NULL
         ORDER BY publication.pub_id ASC";
 
 $result = mysqli_query($conn, $sql);

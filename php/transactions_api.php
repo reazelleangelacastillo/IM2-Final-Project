@@ -19,7 +19,7 @@ try {
             FROM `pub copies` pc
             JOIN `status` s ON s.status_id = pc.status_id
             JOIN publication p ON p.pub_id = pc.pub_id
-            WHERE p.title LIKE ? OR pc.copy_id LIKE ?
+            WHERE (p.title LIKE ? OR pc.copy_id LIKE ?) AND p.archived_at IS NULL
             ORDER BY (s.status_type = \'Available\' AND s.`condition` = \'Good\') DESC, p.title, pc.copy_number
             LIMIT 15
         ');
@@ -87,7 +87,13 @@ try {
         }
         $staffId = current_libstaff_id();
         $results = [];
+        $archivedStmt = $pdo->prepare('SELECT 1 FROM `pub copies` pc JOIN publication p ON p.pub_id = pc.pub_id WHERE pc.copy_id = ? AND p.archived_at IS NOT NULL');
         foreach ($copyIds as $copyId) {
+            $archivedStmt->execute([$copyId]);
+            if ($archivedStmt->fetchColumn()) {
+                $results[] = ['copy_id' => $copyId, 'ok' => false, 'error' => 'This title is archived and cannot be borrowed.'];
+                continue;
+            }
             try {
                 $stmt = $pdo->prepare('CALL sp_borrow(?, ?, ?)');
                 $stmt->execute([$borrowerId, $copyId, $staffId]);

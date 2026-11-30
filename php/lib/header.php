@@ -11,6 +11,7 @@ $navItems = [
     'fines.php' => 'Fines',
     'policy.php' => 'Borrowing Policy',
     'reports.php' => 'Reports',
+    'archive.php' => 'Archive',
 ];
 if (($_SESSION['user_type'] ?? '') === 'Librarian') {
     $navItems['staff.php'] = 'Staff';

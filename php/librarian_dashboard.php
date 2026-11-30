@@ -100,6 +100,39 @@ function dashboardPublicationIsAssigned(
         || dashboardValueExists($conn, $periodicalSql, $pubId, $excludePeriodicalIssn);
 }
 
+function dashboardArchivePublication(mysqli $conn, string $pubId): string
+{
+    $check = mysqli_prepare($conn, "
+        SELECT
+            (SELECT COUNT(*) FROM borrows b JOIN `pub copies` pc ON pc.copy_id = b.copy_id
+             WHERE pc.pub_id = ? AND b.date_returned IS NULL),
+            (SELECT COUNT(*) FROM fines f JOIN borrows b ON b.borrow_id = f.borrow_id
+             JOIN `pub copies` pc ON pc.copy_id = b.copy_id
+             WHERE pc.pub_id = ? AND f.status = 'Unpaid')
+    ");
+    mysqli_stmt_bind_param($check, "ss", $pubId, $pubId);
+    mysqli_stmt_execute($check);
+    mysqli_stmt_bind_result($check, $borrowed, $unpaid);
+    mysqli_stmt_fetch($check);
+    mysqli_stmt_close($check);
+
+    if ($borrowed > 0) {
+        return "Cannot delete $pubId while a copy is still borrowed. Return it first.";
+    }
+    if ($unpaid > 0) {
+        return "Cannot delete $pubId while it has unpaid fines. Settle them first.";
+    }
+
+    $staffId = current_libstaff_id();
+    $archive = mysqli_prepare($conn, "UPDATE publication SET archived_at = NOW(), archived_by = ? WHERE pub_id = ? AND archived_at IS NULL");
+    mysqli_stmt_bind_param($archive, "ss", $staffId, $pubId);
+    mysqli_stmt_execute($archive);
+    $archived = mysqli_stmt_affected_rows($archive) === 1;
+    mysqli_stmt_close($archive);
+
+    return $archived ? '' : "$pubId was not found or is already archived.";
+}
+
 function dashboardCreateCopies(mysqli $conn, string $pubId, int $count, string $libstaffId): ?string
 {
     try {
@@ -577,17 +610,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $periodical_message = "Select a periodical from the table before deleting it.";
             $periodical_message_class = "alert-danger";
         } else {
-            $delete_periodical = mysqli_prepare($conn, "DELETE FROM periodicals WHERE ISSN = ?");
-            mysqli_stmt_bind_param($delete_periodical, "s", $issn);
+            $lookup = mysqli_prepare($conn, "SELECT pub_id FROM periodicals WHERE ISSN = ?");
+            mysqli_stmt_bind_param($lookup, "s", $issn);
+            mysqli_stmt_execute($lookup);
+            mysqli_stmt_bind_result($lookup, $periodical_pub_id);
+            $found = mysqli_stmt_fetch($lookup);
+            mysqli_stmt_close($lookup);
 
-            if (mysqli_stmt_execute($delete_periodical)) {
-                $periodical_message = "Periodical deleted successfully.";
-                $periodical_message_class = "alert-success";
-            } else {
-                $periodical_message = "Error while deleting periodical: " . mysqli_stmt_error($delete_periodical);
-                $periodical_message_class = "alert-danger";
-            }
-            mysqli_stmt_close($delete_periodical);
+            $archive_error = $found ? dashboardArchivePublication($conn, $periodical_pub_id) : "Periodical ($issn) was not found.";
+            $periodical_message = $archive_error === '' ? "Periodical moved to the Archive. You can restore it from the Archive page." : $archive_error;
+            $periodical_message_class = $archive_error === '' ? "alert-success" : "alert-danger";
         }
     }
 
@@ -698,35 +730,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $publication_message = "Select a book from the table before deleting it.";
             $publication_message_class = "alert-danger";
         } else {
-            $linked_records = mysqli_prepare($conn, "
-                SELECT
-                    (SELECT COUNT(*) FROM books WHERE pub_id = ?) +
-                    (SELECT COUNT(*) FROM periodicals WHERE pub_id = ?) +
-                    (SELECT COUNT(*) FROM `pub author` WHERE pub_id = ?) +
-                    (SELECT COUNT(*) FROM `pub copies` WHERE pub_id = ?)
-            ");
-            mysqli_stmt_bind_param($linked_records, "ssss", $pub_id, $pub_id, $pub_id, $pub_id);
-            mysqli_stmt_execute($linked_records);
-            mysqli_stmt_bind_result($linked_records, $linked_record_count);
-            mysqli_stmt_fetch($linked_records);
-            mysqli_stmt_close($linked_records);
-
-            if ($linked_record_count > 0) {
-                $publication_message = "Unable to delete publication while linked book, copy, author, periodical, or fine records exist.";
-                $publication_message_class = "alert-danger";
-            } else {
-                $delete = mysqli_prepare($conn, "DELETE FROM publication WHERE pub_id = ?");
-                mysqli_stmt_bind_param($delete, "s", $pub_id);
-
-                if (mysqli_stmt_execute($delete)) {
-                    $publication_message = "Publication deleted successfully.";
-                    $publication_message_class = "alert-success";
-                } else {
-                    $publication_message = "Error while deleting publication: " . mysqli_stmt_error($delete);
-                    $publication_message_class = "alert-danger";
-                }
-                mysqli_stmt_close($delete);
-            }
+            $archive_error = dashboardArchivePublication($conn, $pub_id);
+            $publication_message = $archive_error === '' ? "Book moved to the Archive. You can restore it from the Archive page." : $archive_error;
+            $publication_message_class = $archive_error === '' ? "alert-success" : "alert-danger";
         }
     }
 }
@@ -806,6 +812,7 @@ $publication_status_query = "
     LEFT JOIN periodicals ON periodicals.pub_id = publication.pub_id
     {$copy_summary_join}
     WHERE periodicals.pub_id IS NULL
+      AND publication.archived_at IS NULL
 ";
 
 if (!empty($search_query)) {
@@ -862,11 +869,12 @@ $periodicals_sql = "
     FROM periodicals
     INNER JOIN publication ON publication.pub_id = periodicals.pub_id
     {$copy_summary_join}
+    WHERE publication.archived_at IS NULL
 ";
 
 if ($periodical_search_query !== '') {
     $periodicals_stmt = mysqli_prepare($conn, $periodicals_sql . "
-        WHERE periodicals.ISSN LIKE ?
+        AND (periodicals.ISSN LIKE ?
            OR periodicals.pub_id LIKE ?
            OR publication.title LIKE ?
            OR publication.subtitle LIKE ?
@@ -875,7 +883,7 @@ if ($periodical_search_query !== '') {
            OR publication.publisher LIKE ?
            OR publication.place_of_publication LIKE ?
            OR periodicals.peridodic_type LIKE ?
-           OR COALESCE(book_status_summary.book_status, 'Unavailable') LIKE ?
+           OR COALESCE(book_status_summary.book_status, 'Unavailable') LIKE ?)
         ORDER BY $periodical_order_by
     ");
     $periodical_search_param = "%" . $periodical_search_query . "%";
@@ -919,6 +927,7 @@ $publication_options_sql = "
         COALESCE(book_status_summary.book_status, 'Unavailable') AS book_status
     FROM publication
     {$copy_summary_join}
+    WHERE publication.archived_at IS NULL
 ";
 $publication_options_result = mysqli_query($conn, $publication_options_sql);
 $publication_details = [];
@@ -1798,7 +1807,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         const confirmedPeriodical = await bpConfirm({
             title: "Delete Periodical",
-            message: "Are you sure you want to delete the selected periodical?",
+            message: "Delete the selected periodical? It will be moved to the Archive, where any staff member can restore it.",
             buttons: [{ label: "Delete", value: true, kind: "danger" }]
         });
         if (confirmedPeriodical) {
@@ -1880,7 +1889,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         const confirmedBook = await bpConfirm({
             title: "Delete Book",
-            message: "Are you sure you want to delete the selected publication?",
+            message: "Delete the selected book? It will be moved to the Archive, where any staff member can restore it.",
             buttons: [{ label: "Delete", value: true, kind: "danger" }]
         });
         if (confirmedBook) {
