@@ -506,7 +506,7 @@ CREATE TABLE `library_staff` (
   `hire_date` date DEFAULT NULL,
   `duty_schedule` varchar(100) DEFAULT NULL,
   `password` varchar(255) NOT NULL,
-  `username` varchar(50) DEFAULT NULL,
+  `username` varchar(50) NOT NULL,
   `assigned_counter` varchar(50) DEFAULT NULL,
   `approval_status` enum('Pending','Approved') NOT NULL DEFAULT 'Approved'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -528,7 +528,7 @@ INSERT INTO `library_staff` (`libstaff_id`, `user_id`, `hire_date`, `duty_schedu
 CREATE TABLE `periodicals` (
   `ISSN` varchar(20) NOT NULL CHECK (`ISSN` REGEXP '^ISSN-[A-Za-z0-9][A-Za-z0-9 ./-]*$'),
   `pub_id` varchar(20) NOT NULL,
-  `peridodic_type` varchar(100) NOT NULL,
+  `periodic_type` varchar(100) NOT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `acquired_at` datetime NOT NULL DEFAULT current_timestamp()
@@ -1289,6 +1289,7 @@ ALTER TABLE `fines`
 ALTER TABLE `library_staff`
   ADD PRIMARY KEY (`libstaff_id`),
   ADD UNIQUE KEY `uq_libstaff_user` (`user_id`),
+  ADD UNIQUE KEY `uq_libstaff_username` (`username`),
   ADD KEY `user_id` (`user_id`);
 
 --
@@ -1722,6 +1723,9 @@ ALTER TABLE `publication`
   ADD COLUMN IF NOT EXISTS `archived_at` datetime DEFAULT NULL,
   ADD COLUMN IF NOT EXISTS `archived_by` varchar(20) DEFAULT NULL,
   ADD KEY IF NOT EXISTS `idx_publication_archived_at` (`archived_at`);
+
+ALTER TABLE `publication`
+  ADD CONSTRAINT `fk_publication_archived_by` FOREIGN KEY (`archived_by`) REFERENCES `library_staff` (`libstaff_id`) ON UPDATE CASCADE ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS `archive_log` (
   `log_id` int(11) NOT NULL AUTO_INCREMENT,

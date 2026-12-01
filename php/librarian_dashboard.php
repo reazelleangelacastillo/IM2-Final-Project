@@ -510,7 +510,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
     if (isset($_POST['add_periodical'])) {
         $issn = dashboardPostValue('ISSN');
-        $periodical_type = dashboardPostValue('peridodic_type');
+        $periodical_type = dashboardPostValue('periodic_type');
         $periodical_form_error = dashboardPeriodicalFormError($issn, $pub_id, $periodical_type);
 
         if (!dashboardIssnFormatIsValid($issn)) {
@@ -536,7 +536,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $periodical_message_class = "alert-danger";
         } else {
             $insert_periodical = mysqli_prepare($conn, "
-                INSERT INTO periodicals (ISSN, pub_id, peridodic_type)
+                INSERT INTO periodicals (ISSN, pub_id, periodic_type)
                 VALUES (?, ?, ?)
             ");
             mysqli_stmt_bind_param($insert_periodical, "sss", $issn, $pub_id, $periodical_type);
@@ -555,7 +555,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (isset($_POST['update_periodical'])) {
         $original_issn = dashboardPostValue('original_issn');
         $issn = dashboardPostValue('ISSN');
-        $periodical_type = dashboardPostValue('peridodic_type');
+        $periodical_type = dashboardPostValue('periodic_type');
         $periodical_form_error = dashboardPeriodicalFormError($issn, $pub_id, $periodical_type);
 
         if (!dashboardIssnFormatIsValid($issn)) {
@@ -588,7 +588,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } else {
             $update_periodical = mysqli_prepare($conn, "
                 UPDATE periodicals
-                SET ISSN = ?, pub_id = ?, peridodic_type = ?, updated_at = CURRENT_TIMESTAMP
+                SET ISSN = ?, pub_id = ?, periodic_type = ?, updated_at = CURRENT_TIMESTAMP
                 WHERE ISSN = ?
             ");
             mysqli_stmt_bind_param($update_periodical, "ssss", $issn, $pub_id, $periodical_type, $original_issn);
@@ -846,7 +846,7 @@ $periodical_search_query = trim($_GET['periodical_search'] ?? '');
 $periodicals_sql = "
     SELECT
         periodicals.ISSN,
-        periodicals.peridodic_type,
+        periodicals.periodic_type,
         publication.pub_id,
         publication.title,
         publication.series,
@@ -882,7 +882,7 @@ if ($periodical_search_query !== '') {
            OR publication.publisher_id LIKE ?
            OR publication.publisher LIKE ?
            OR publication.place_of_publication LIKE ?
-           OR periodicals.peridodic_type LIKE ?
+           OR periodicals.periodic_type LIKE ?
            OR COALESCE(book_status_summary.book_status, 'Unavailable') LIKE ?)
         ORDER BY $periodical_order_by
     ");
@@ -1107,7 +1107,7 @@ while ($publication_option = mysqli_fetch_assoc($publication_options_result)) {
                 </div>
                 <div class="form-field category-field">
                     <label for="add-periodical-type">Periodical Type</label>
-                    <select name="peridodic_type" id="add-periodical-type" required>
+                    <select name="periodic_type" id="add-periodical-type" required>
                         <option value="" disabled selected>Choose a periodical type</option>
                         <?php foreach (dashboardPeriodicalTypes() as $periodicalType): ?>
                             <option value="<?php echo htmlspecialchars($periodicalType); ?>"><?php echo htmlspecialchars($periodicalType); ?></option>
@@ -1182,7 +1182,7 @@ while ($publication_option = mysqli_fetch_assoc($publication_options_result)) {
                 </div>
                 <div class="form-field category-field">
                     <label for="update-periodical-type">Periodical Type</label>
-                    <select name="peridodic_type" id="update-periodical-type" required>
+                    <select name="periodic_type" id="update-periodical-type" required>
                         <option value="" disabled>Choose a periodical type</option>
                         <?php foreach (dashboardPeriodicalTypes() as $periodicalType): ?>
                             <option value="<?php echo htmlspecialchars($periodicalType); ?>"><?php echo htmlspecialchars($periodicalType); ?></option>
@@ -1555,7 +1555,7 @@ while ($publication_option = mysqli_fetch_assoc($publication_options_result)) {
                             <tr class="clickable-periodical-row"
                                 data-issn="<?php echo htmlspecialchars($periodical['ISSN']); ?>"
                                 data-pubid="<?php echo htmlspecialchars($periodical['pub_id']); ?>"
-                                data-type="<?php echo htmlspecialchars($periodical['peridodic_type']); ?>"
+                                data-type="<?php echo htmlspecialchars($periodical['periodic_type']); ?>"
                                 data-title="<?php echo htmlspecialchars($periodical['title']); ?>"
                                 data-subtitle="<?php echo htmlspecialchars($periodical['subtitle'] ?? ''); ?>"
                                 data-language="<?php echo htmlspecialchars($periodical['language_used']); ?>"
@@ -1572,7 +1572,7 @@ while ($publication_option = mysqli_fetch_assoc($publication_options_result)) {
                                 data-copies="<?php echo $periodical['total_copies'] > 0 ? htmlspecialchars($periodical['available_copies'] . ' / ' . $periodical['total_copies']) : 'No copies'; ?>">
                                 <td><strong><?php echo htmlspecialchars($periodical['pub_id']); ?></strong></td>
                                 <td><?php echo htmlspecialchars($periodical['title']); ?></td>
-                                <td><?php echo htmlspecialchars($periodical['peridodic_type']); ?></td>
+                                <td><?php echo htmlspecialchars($periodical['periodic_type']); ?></td>
                                 <td><?php echo htmlspecialchars($periodical['ISSN']); ?></td>
                                 <td><?php echo htmlspecialchars($periodical['language_used']); ?></td>
                                 <td><?php echo htmlspecialchars($periodical['shelf_location']); ?></td>

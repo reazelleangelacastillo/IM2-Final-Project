@@ -37,6 +37,18 @@ function create_staff_account(PDO $pdo, array $in, string $role, string $passwor
         $userId = $pdo->query('SELECT COALESCE(MAX(user_id), 100000) + 1 FROM user FOR UPDATE')->fetchColumn();
         $staffNo = $pdo->query('SELECT COALESCE(MAX(CAST(SUBSTRING(libstaff_id, 4) AS UNSIGNED)), 0) + 1 FROM library_staff FOR UPDATE')->fetchColumn();
 
+        $base = strtolower(preg_replace('/[^A-Za-z0-9]/', '', $in['user_fname'] . $in['user_lname'])) ?: 'staff';
+        $username = $base;
+        $suffix = 2;
+        $usernameCheck = $pdo->prepare('SELECT COUNT(*) FROM library_staff WHERE username = ?');
+        do {
+            $usernameCheck->execute([$username]);
+            $taken = (int) $usernameCheck->fetchColumn() > 0;
+            if ($taken) {
+                $username = $base . $suffix++;
+            }
+        } while ($taken);
+
         $optional = static function (string $key) use ($in): ?string {
             return isset($in[$key]) && $in[$key] !== '' ? $in[$key] : null;
         };
@@ -53,10 +65,10 @@ function create_staff_account(PDO $pdo, array $in, string $role, string $passwor
         ]);
 
         $stmt = $pdo->prepare('
-            INSERT INTO library_staff (libstaff_id, user_id, hire_date, password, approval_status)
-            VALUES (?, ?, CURDATE(), ?, ?)
+            INSERT INTO library_staff (libstaff_id, user_id, hire_date, username, password, approval_status)
+            VALUES (?, ?, CURDATE(), ?, ?, ?)
         ');
-        $stmt->execute([sprintf('LIB%03d', $staffNo), $userId, password_hash($password, PASSWORD_DEFAULT), $approvalStatus]);
+        $stmt->execute([sprintf('LIB%03d', $staffNo), $userId, $username, password_hash($password, PASSWORD_DEFAULT), $approvalStatus]);
 
         $pdo->commit();
         return '';
