@@ -31,6 +31,24 @@
         });
     });
 
+    document.querySelectorAll('.js-review-form').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            var approve = form.dataset.decision === 'approve';
+            window.bpConfirm({
+                title: approve ? 'Approve this account?' : 'Reject this registration?',
+                message: approve
+                    ? form.dataset.name + ' will be able to log in as a Library Clerk.'
+                    : form.dataset.name + ' will be removed and can register again.',
+                buttons: [{ label: approve ? 'Approve' : 'Reject', value: true, kind: approve ? 'primary' : 'danger' }]
+            }).then(function (confirmed) {
+                if (confirmed) {
+                    form.submit();
+                }
+            });
+        });
+    });
+
     if (addDialog.dataset.open === '1') {
         openDialog(addDialog);
     }

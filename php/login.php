@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $stmt = $pdo->prepare('
         SELECT u.user_id, u.user_fname, u.user_lname, u.user_type,
-               s.password AS operational_password
+               s.password AS operational_password, s.approval_status
         FROM user u
         LEFT JOIN library_staff s ON u.user_id = s.user_id
         WHERE u.email = ? AND u.user_type IN (?, ?)
@@ -20,9 +20,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt->execute([$email, 'Librarian', 'Library Clerk']);
     $user = $stmt->fetch();
 
-    if ($user) {
-        if ($user['operational_password'] !== null && password_verify($password, $user['operational_password'])) {
-
+    if ($user && $user['operational_password'] !== null && password_verify($password, $user['operational_password'])) {
+        if ($user['approval_status'] !== 'Approved') {
+            $error = 'Your account is awaiting Librarian approval.';
+        } else {
             session_regenerate_id(true);
 
             $_SESSION['user_id'] = $user['user_id'];
@@ -31,12 +32,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             header('Location: librarian_dashboard.php');
             exit;
-
-        } else {
-            $error = "Invalid password.";
         }
     } else {
-        $error = "No account is registered to this email.";
+        $error = 'Invalid email or password.';
     }
 }
 ?>
@@ -117,7 +115,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 </form>
 
-                <!-- Register Link -->
               <p class="register-link">  Don't have an account yet? <a href="register.php">Register here</a>
 </p>
             </div>

@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
     $confirm  = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
 
-    $error = create_staff_account($pdo, $in, 'Library Clerk', $password, $confirm);
+    $error = create_staff_account($pdo, $in, 'Library Clerk', $password, $confirm, 'Pending');
     if ($error === '') {
         $success = true;
         $_POST = [];
@@ -63,7 +63,7 @@ function old($k) {
 
                     <?php if ($success): ?>
                         <p class="success-msg">
-                            Account created. You can now <a href="login.php">log in</a>.
+                            Registration submitted. A Librarian must approve your account before you can log in.
                         </p>
                     <?php elseif (!empty($error)): ?>
                         <p class="error-msg">

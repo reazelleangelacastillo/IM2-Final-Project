@@ -20,7 +20,7 @@ if (!isset($_SESSION['csrf_token'])) {
 $pageTitle = 'Staff';
 $pageStyles = ['staff.css?v=20261123-1'];
 
-$messages = ['added' => 'Staff account created.', 'reset' => 'Password reset.', 'role' => 'Role updated.'];
+$messages = ['added' => 'Staff account created.', 'reset' => 'Password reset.', 'role' => 'Role updated.', 'approved' => 'Account approved.', 'rejected' => 'Registration rejected. The applicant can register again.'];
 $doneKey = is_string($_GET['done'] ?? null) ? $_GET['done'] : '';
 $success = $messages[$doneKey] ?? '';
 $pageError = '';
@@ -61,7 +61,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $pw = is_string($_POST['new_password'] ?? null) ? $_POST['new_password'] : '';
                 $confirm = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
 
-                $existsStmt = $pdo->prepare('SELECT 1 FROM library_staff WHERE libstaff_id = ?');
+                $existsStmt = $pdo->prepare("SELECT 1 FROM library_staff WHERE libstaff_id = ? AND approval_status = 'Approved'");
                 $existsStmt->execute([$resetId]);
                 if (!$existsStmt->fetchColumn()) {
                     $pageError = 'Staff account not found.';
@@ -84,7 +84,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $targetStmt = $pdo->prepare(
                     'SELECT ls.user_id, u.user_type
                      FROM library_staff ls JOIN user u ON u.user_id = ls.user_id
-                     WHERE ls.libstaff_id = ?'
+                     WHERE ls.libstaff_id = ? AND ls.approval_status = "Approved"'
                 );
                 $targetStmt->execute([$targetId]);
                 $target = $targetStmt->fetch();
@@ -96,7 +96,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 } elseif ((int) $target['user_id'] === $myUserId) {
                     $pageError = 'You cannot change your own role.';
                 } else {
-                    $librarianCount = (int) $pdo->query("SELECT COUNT(*) FROM user u JOIN library_staff ls ON ls.user_id = u.user_id WHERE u.user_type = 'Librarian'")->fetchColumn();
+                    $librarianCount = (int) $pdo->query("SELECT COUNT(*) FROM user u JOIN library_staff ls ON ls.user_id = u.user_id WHERE u.user_type = 'Librarian' AND ls.approval_status = 'Approved'")->fetchColumn();
                     if ($target['user_type'] === 'Librarian' && $newRole !== 'Librarian' && $librarianCount <= 1) {
                         $pageError = 'At least one Librarian is required.';
                     } else {
@@ -106,18 +106,48 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         exit;
                     }
                 }
+            } elseif ($action === 'approve_staff') {
+                $targetId = post_text('libstaff_id');
+                $pdo->prepare("UPDATE library_staff SET approval_status = 'Approved' WHERE libstaff_id = ? AND approval_status = 'Pending'")
+                    ->execute([$targetId]);
+                header('Location: staff.php?done=approved');
+                exit;
+            } elseif ($action === 'reject_staff') {
+                $targetId = post_text('libstaff_id');
+                $pendingStmt = $pdo->prepare("SELECT user_id FROM library_staff WHERE libstaff_id = ? AND approval_status = 'Pending'");
+                $pendingStmt->execute([$targetId]);
+                $pendingUserId = $pendingStmt->fetchColumn();
+                if ($pendingUserId !== false) {
+                    $pdo->beginTransaction();
+                    $pdo->prepare("DELETE FROM library_staff WHERE libstaff_id = ? AND approval_status = 'Pending'")->execute([$targetId]);
+                    $pdo->prepare('DELETE FROM user WHERE user_id = ?')->execute([$pendingUserId]);
+                    $pdo->commit();
+                }
+                header('Location: staff.php?done=rejected');
+                exit;
             } else {
                 $pageError = 'Unknown action.';
             }
         } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             $pageError = 'Could not save the change. Please try again.';
         }
     }
 }
 
+$pendingRows = $pdo->query(
+    "SELECT ls.libstaff_id, CONCAT(u.user_fname, ' ', u.user_lname) AS name, u.email, ls.hire_date
+     FROM library_staff ls JOIN user u ON u.user_id = ls.user_id
+     WHERE ls.approval_status = 'Pending'
+     ORDER BY ls.libstaff_id"
+)->fetchAll();
+
 $staffRows = $pdo->query(
     "SELECT ls.libstaff_id, ls.user_id, CONCAT(u.user_fname, ' ', u.user_lname) AS name, u.email, u.user_type
      FROM library_staff ls JOIN user u ON u.user_id = ls.user_id
+     WHERE ls.approval_status = 'Approved'
      ORDER BY ls.libstaff_id"
 )->fetchAll();
 
@@ -138,6 +168,55 @@ foreach ($staffRows as $row) {
 <?php require __DIR__ . '/lib/header.php'; ?>
 
 <main class="page-container">
+<?php if ($pendingRows): ?>
+    <section class="card">
+        <div class="panel-head">
+            <div>
+                <h2 class="page-title">Pending Approvals</h2>
+                <p class="page-note">New registrations wait here until a Librarian approves them.</p>
+            </div>
+        </div>
+
+        <div class="staff-scroll">
+            <table class="mini-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Date Registered</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($pendingRows as $row): ?>
+                        <tr>
+                            <td><?php echo htmlspecialchars($row['name']); ?></td>
+                            <td><?php echo htmlspecialchars((string) $row['email']); ?></td>
+                            <td><?php echo htmlspecialchars((string) $row['hire_date']); ?></td>
+                            <td>
+                                <div class="staff-actions">
+                                    <form method="POST" action="staff.php" class="js-review-form" data-decision="approve" data-name="<?php echo htmlspecialchars($row['name']); ?>">
+                                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
+                                        <input type="hidden" name="action" value="approve_staff">
+                                        <input type="hidden" name="libstaff_id" value="<?php echo htmlspecialchars($row['libstaff_id']); ?>">
+                                        <button class="btn-primary btn-small" type="submit"><i class="bi bi-check2"></i> Approve</button>
+                                    </form>
+                                    <form method="POST" action="staff.php" class="js-review-form" data-decision="reject" data-name="<?php echo htmlspecialchars($row['name']); ?>">
+                                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
+                                        <input type="hidden" name="action" value="reject_staff">
+                                        <input type="hidden" name="libstaff_id" value="<?php echo htmlspecialchars($row['libstaff_id']); ?>">
+                                        <button class="btn-danger btn-small" type="submit"><i class="bi bi-x"></i> Reject</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+<?php endif; ?>
+
     <section class="card">
         <div class="panel-head">
             <div>
@@ -292,6 +371,8 @@ foreach ($staffRows as $row) {
         </div>
     </form>
 </dialog>
+
+<?php require __DIR__ . '/lib/confirm_dialog.php'; ?>
 
 <script src="../js/staff.js"></script>
 

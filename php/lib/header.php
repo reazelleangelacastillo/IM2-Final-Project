@@ -13,8 +13,12 @@ $navItems = [
     'reports.php' => 'Reports',
     'archive.php' => 'Archive',
 ];
+$pendingStaffCount = 0;
 if (($_SESSION['user_type'] ?? '') === 'Librarian') {
     $navItems['staff.php'] = 'Staff';
+    if (isset($pdo)) {
+        $pendingStaffCount = (int) $pdo->query("SELECT COUNT(*) FROM library_staff WHERE approval_status = 'Pending'")->fetchColumn();
+    }
 }
 ?>
 <header class="topbar">
@@ -41,7 +45,7 @@ if (($_SESSION['user_type'] ?? '') === 'Librarian') {
                     parse_str($navQuery, $navParams);
                     $isActive = $navFile === $currentPage && ($navQuery === '' || ($navParams['view'] ?? '') === $currentView);
                     ?>
-                    <a href="<?php echo htmlspecialchars($href); ?>"<?php echo $isActive ? ' class="active" aria-current="page"' : ''; ?>><?php echo htmlspecialchars($label); ?></a>
+                    <a href="<?php echo htmlspecialchars($href); ?>"<?php echo $isActive ? ' class="active" aria-current="page"' : ''; ?>><?php echo htmlspecialchars($label); ?><?php if ($href === 'staff.php' && $pendingStaffCount > 0): ?><span class="nav-badge" aria-label="<?php echo $pendingStaffCount; ?> pending approvals"><?php echo $pendingStaffCount; ?></span><?php endif; ?></a>
                 <?php endforeach; ?>
             </nav>
         </details>

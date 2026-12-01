@@ -1,5 +1,5 @@
 <?php
-function create_staff_account(PDO $pdo, array $in, string $role, string $password, string $confirm): string
+function create_staff_account(PDO $pdo, array $in, string $role, string $password, string $confirm, string $approvalStatus = 'Approved'): string
 {
     $birth = DateTime::createFromFormat('Y-m-d', $in['birth_date']);
 
@@ -53,10 +53,10 @@ function create_staff_account(PDO $pdo, array $in, string $role, string $passwor
         ]);
 
         $stmt = $pdo->prepare('
-            INSERT INTO library_staff (libstaff_id, user_id, hire_date, password)
-            VALUES (?, ?, CURDATE(), ?)
+            INSERT INTO library_staff (libstaff_id, user_id, hire_date, password, approval_status)
+            VALUES (?, ?, CURDATE(), ?, ?)
         ');
-        $stmt->execute([sprintf('LIB%03d', $staffNo), $userId, password_hash($password, PASSWORD_DEFAULT)]);
+        $stmt->execute([sprintf('LIB%03d', $staffNo), $userId, password_hash($password, PASSWORD_DEFAULT), $approvalStatus]);
 
         $pdo->commit();
         return '';
